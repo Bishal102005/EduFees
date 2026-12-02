@@ -116,13 +116,46 @@ async function sendWelcomeEmail(studentName, studentEmail) {
   }
 }
 
-// Health & Environment Diagnostics Endpoint
-app.get('/api/health', (req, res) => {
+// Health & Database Keep-Alive Diagnostics Endpoint
+app.get('/api/health', async (req, res) => {
   const url = process.env.SUPABASE_URL || '';
   const key = process.env.SUPABASE_ANON_KEY || '';
 
-  res.json({
-    status: 'ok',
+  let dbConnected = false;
+  let dbLatencyMs = null;
+  let dbError = null;
+
+  if (!url || !key) {
+    dbError = 'SUPABASE_URL or SUPABASE_ANON_KEY is missing';
+  } else {
+    const startTime = Date.now();
+    try {
+      const { error } = await supabase
+        .from('batches')
+        .select('id')
+        .limit(1);
+
+      dbLatencyMs = Date.now() - startTime;
+      if (error) {
+        dbError = error.message;
+      } else {
+        dbConnected = true;
+      }
+    } catch (err) {
+      dbLatencyMs = Date.now() - startTime;
+      dbError = err.message || 'Unknown database error';
+    }
+  }
+
+  res.set('Cache-Control', 'no-store');
+  res.status(dbConnected ? 200 : 503).json({
+    status: dbConnected ? 'ok' : 'error',
+    timestamp: new Date().toISOString(),
+    database: {
+      connected: dbConnected,
+      latencyMs: dbLatencyMs,
+      error: dbError
+    },
     env: {
       SUPABASE_URL: {
         set: !!url,

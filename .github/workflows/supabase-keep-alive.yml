@@ -1,0 +1,26 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Runs at 12:00 UTC every 6 days (days 1, 7, 13, 19, 25, 31) so the gap never exceeds 6 days
+    - cron: '0 12 */6 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping EduFees Backend Health Check (Database Keep-Alive)
+        env:
+          HEALTH_URL: ${{ vars.BACKEND_HEALTH_URL || 'https://edu-fees-backend.vercel.app/api/health' }}
+        run: |
+          echo "Pinging $HEALTH_URL ..."
+          response=$(curl -sS -w "\n%{http_code}" "$HEALTH_URL")
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+          echo "HTTP Status: $http_code"
+          echo "Response: $body"
+          if [ "$http_code" -ne 200 ]; then
+            echo "Health check failed!"
+            exit 1
+          fi

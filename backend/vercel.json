@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/send-monthly-pending?secret=super_secret_cron_token_123",
       "schedule": "0 0 1 * *"
+    },
+    {
+      "path": "/api/health",
+      "schedule": "0 0 */6 * *"
     }
   ]
 }
